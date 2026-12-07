@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lookbook — Full-Res Magazine Viewer</title>
+  <style>
+    :root {
+      --bg: #0c0c0e;
+      --paper: #141417;
+      --ink: #f2f0eb;
+      --muted: #8e8c84;
+      --accent: #e0c084;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Georgia", "Times New Roman", serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Top minimal editorial masthead */
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 52px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+      background: linear-gradient(to bottom, rgba(12,12,14,0.88), transparent);
+      pointer-events: none;
+    }
+
+    header > * { pointer-events: auto; }
+
+    .masthead {
+      font-size: 0.85rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    button {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: var(--ink);
+      padding: 5px 11px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    button:hover {
+      background: rgba(255,255,255,0.14);
+      border-color: var(--accent);
+    }
+
+    /* Main viewport stage */
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 54px 48px 46px;
+      touch-action: pan-y;
+    }
+
+    /* The Magazine Spread Container */
+    .spread {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 1680px;
+      background: var(--paper);
+      box-shadow:
+        0 30px 80px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(255, 255, 255, 0.06);
+      display: grid;
+      overflow: hidden;
+      transition: opacity 0.25s ease, transform 0.28s ease;
+    }
+
+    /* 2-page spread for paired vertical/square shots */
+    .spread.two-up {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    /* Full-bleed panoramic spread for landscape shots */
+    .spread.one-up {
+      grid-template-columns: 1fr;
+    }
+
+    /* Subtle center magazine spine crease */
+    .spread::after {
+      content: "";
+      position: absolute;
+      top: 0; bottom: 0;
+      left: 50%;
+      width: 36px;
+      transform: translateX(-50%);
+      background: linear-gradient(
+        to right,
+        transparent 0%,
+        rgba(0, 0, 0, 0.28) 46%,
+        rgba(255, 255, 255, 0.05) 50%,
+        rgba(0, 0, 0, 0.28) 54%,
+        transparent 100%
+      );
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* Hide spine crease on mobile single-column view */
+    @media (max-width: 768px) {
+      .stage { padding: 52px 12px 44px; }
+      .spread.two-up { grid-template-columns: 1fr; }
+      .spread::after { display: none; }
+    }
+
+    .page {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow: hidden;
+    }
+
+    /* Full-bleed landscape spreads use tighter edge margins */
+    .spread.one-up .page {
+      padding: 10px;
+    }
+
+    .page img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain; /* ZERO cropping by default */
+      display: block;
+      transition: transform 0.35s ease;
+      cursor: zoom-in;
+    }
+
+    /* Full-bleed toggle mode */
+    body.bleed-mode .page { padding: 0; }
+    body.bleed-mode .page img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      cursor: zoom-out;
+    }
+
+    /* Editorial caption corner tag */
+    .caption {
+      position: absolute;
+      bottom: 12px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      pointer-events: none;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+    }
+
+    .badge {
+      color: var(--accent);
+      text-transform: uppercase;
+      font-family: system-ui, sans-serif;
+      font-size: 0.65rem;
+    }
+
+    /* Left / Right invisible click zones + subtle arrows */
+    .nav-zone {
+      position: fixed;
+      top: 52px;
+      bottom: 44px;
+      width: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 15;
+      color: var(--muted);
+      font-size: 1.5rem;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    .nav-zone:hover { color: var(--ink); }
+    .nav-prev { left: 0; }
+    .nav-next { right: 0; }
+
+    /* Footer folio / page number */
+    footer {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 44px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    /* Slide animation helper */
+    .spread.turning-next { opacity: 0.2; transform: translateX(-18px); }
+    .spread.turning-prev { opacity: 0.2; transform: translateX(18px); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="masthead">ISSUE NO. 01 — UNCROPPED ARCHIVE</div>
+    <div class="controls">
+      <span id="layoutLabel">AUTO SPREAD</span>
+      <button id="fitToggle" title="Toggle Full-Bleed Fill (F)">FIT: FULL UNCROPPED</button>
+    </div>
+  </header>
+
+  <div class="nav-zone nav-prev" id="prevBtn" title="Previous Spread (←)">‹</div>
+  <div class="nav-zone nav-next" id="nextBtn" title="Next Spread (→)">›</div>
+
+  <main class="stage" id="stage">
+    <div class="spread" id="spread"></div>
+  </main>
+
+  <footer>
+    <div id="spreadTitle">LOADING...</div>
+    <div id="pageCounter">01 / 01</div>
+  </footer>
+
+  <script>
+    // =========================================================
+    // 1. PUT YOUR IMGBB / HIGH-RES IMAGE LINKS HERE
+    //    - Landscape photos automatically become full 2-page spreads
+    //    - Portrait/square photos automatically pair 2 per spread
+    // =========================================================
+    const PHOTOS = [
+      {
+        src: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=2400",
+        title: "Yosemite Valley — Wide 3:2",
+        meta: "8 MP • Landscape Full Spread"
+      },
+      {
+        src: "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1800",
+        title: "Night Ridge — Portrait 4:5",
+        meta: "Left Page"
+      },
+      {
+        src: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1800",
+        title: "Morning Mist — Portrait",
+        meta: "Right Page"
+      },
+      {
+        src: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=2400",
+        title: "Highland Panorama — 16:9",
+        meta: "8 MP • Landscape Double Spread"
+      },
+      {
+        src: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1800",
+        title: "Alpine Lake — Vertical",
+        meta: "Single / Paired Page"
+      }
+    ];
+
+    const spreadEl = document.getElementById("spread");
+    const pageCounterEl = document.getElementById("pageCounter");
+    const spreadTitleEl = document.getElementById("spreadTitle");
+    const layoutLabelEl = document.getElementById("layoutLabel");
+    const fitToggleBtn = document.getElementById("fitToggle");
+
+    let spreads = [];
+    let currentIndex = 0;
+
+    // Preload image dimensions so we automatically detect landscape vs portrait
+    function probeImage(item) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const isLandscape = img.naturalWidth > img.naturalHeight * 1.12;
+          resolve({ ...item, width: img.naturalWidth, height: img.naturalHeight, isLandscape });
+        };
+        img.onerror = () => resolve({ ...item, width: 1000, height: 1000, isLandscape: false });
+        img.src = item.src;
+      });
+    }
+
+    // Build editorial spreads:
+    // - Landscape -> 1 full double-page spread
+    // - Portrait/Square -> paired 2-up on desktop (1-up on narrow mobile screens)
+    function buildSpreads(items) {
+      const result = [];
+      const isMobile = window.innerWidth <= 768;
+      let i = 0;
+
+      while (i < items.length) {
+        const current = items[i];
+        const next = items[i + 1];
+
+        if (isMobile || current.isLandscape) {
+          result.push({ type: "one-up", pages: [current] });
+          i += 1;
+        } else if (next && !next.isLandscape) {
+          result.push({ type: "two-up", pages: [current, next] });
+          i += 2;
+        } else {
+          // Single trailing portrait gets a clean centered single page
+          result.push({ type: "one-up", pages: [current] });
+          i += 1;
+        }
+      }
+      return result;
+    }
+
+    function renderSpread(index, direction = null) {
+      if (!spreads.length) return;
+      currentIndex = (index + spreads.length) % spreads.length;
+      const spread = spreads[currentIndex];
+
+      if (direction) {
+        spreadEl.classList.add(direction === "next" ? "turning-next" : "turning-prev");
+      }
+
+      setTimeout(() => {
+        spreadEl.className = `spread ${spread.type}`;
+        spreadEl.innerHTML = spread.pages.map((p, idx) => `
+          <div class="page">
+            <img src="${p.src}" alt="${p.title}" loading="eager" />
+            <div class="caption">
+              <span>${p.title}</span>
+              <span class="badge">${p.isLandscape ? "DOUBLE SPREAD • " : ""}${p.width}×${p.height}</span>
+            </div>
+          </div>
+        `).join("");
+
+        const num = String(currentIndex + 1).padStart(2, "0");
+        const total = String(spreads.length).padStart(2, "0");
+        pageCounterEl.textContent = `SPREAD ${num} / ${total}`;
+        spreadTitleEl.textContent = spread.pages.map(p => p.title).join("  —  ");
+        layoutLabelEl.textContent = spread.pages[0].isLandscape
+          ? "PANORAMIC DOUBLE SPREAD"
+          : spread.type === "two-up" ? "2-PAGE SPREAD" : "SINGLE PAGE";
+
+        // Clicking an image toggles full-bleed mode
+        spreadEl.querySelectorAll("img").forEach(img => {
+          img.addEventListener("click", toggleBleedMode);
+        });
+      }, direction ? 110 : 0);
+    }
+
+    function nextSpread() { renderSpread(currentIndex + 1, "next"); }
+    function prevSpread() { renderSpread(currentIndex - 1, "prev"); }
+
+    function toggleBleedMode() {
+      document.body.classList.toggle("bleed-mode");
+      const active = document.body.classList.contains("bleed-mode");
+      fitToggleBtn.textContent = active ? "FIT: EDGE-TO-EDGE BLEED" : "FIT: FULL UNCROPPED";
+    }
+
+    // Button & Keyboard Navigation
+    document.getElementById("nextBtn").addEventListener("click", nextSpread);
+    document.getElementById("prevBtn").addEventListener("click", prevSpread);
+    fitToggleBtn.addEventListener("click", toggleBleedMode);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " ") nextSpread();
+      if (e.key === "ArrowLeft") prevSpread();
+      if (e.key.toLowerCase() === "f") toggleBleedMode();
+    });
+
+    // Touch / Trackpad Swipe Support
+    let touchStartX = 0;
+    const stage = document.getElementById("stage");
+    stage.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+
+    stage.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(dx) > 45) {
+        dx < 0 ? nextSpread() : prevSpread();
+      }
+    }, { passive: true });
+
+    // Initialize
+    let probedPhotos = [];
+    Promise.all(PHOTOS.map(probeImage)).then((items) => {
+      probedPhotos = items;
+      spreads = buildSpreads(probedPhotos);
+      renderSpread(0);
+    });
+
+    // Rebuild spreads cleanly on screen rotation / resize
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (!probedPhotos.length) return;
+        spreads = buildSpreads(probedPhotos);
+        renderSpread(Math.min(currentIndex, spreads.length - 1));
+      }, 150);
+    });
+  </script>
+</body>
+</html>
