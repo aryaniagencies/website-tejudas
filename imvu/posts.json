@@ -1,0 +1,20 @@
+[
+  {
+    "slug": "linux-netlify-dev",
+    "title": "Testing Edge Functions on Linux",
+    "date": "2026-11-24",
+    "tags": ["netlify", "linux"],
+    "image": "url",
+    "excerpt": "Running edge functions locally with netlify dev and keeping routes aligned.",
+    "content": "<p>First paragraph of the post.</p><p>Second paragraph with <strong>bold</strong> or <a href=\"https://example.com\">links</a>.</p>"
+  },
+  {
+    "slug": "plain-json-blog",
+    "title": "Healing in the bath water",
+    "date": "2026-11-20",
+    "tags": ["html", "js"],
+    "image": "url",
+    "excerpt": "No build step, no framework bloat—just fetch a JSON array and render it.",
+    "content": "<p>Add a new object to <code>posts.json</code> and your post list updates automatically.</p>"
+  }
+]
